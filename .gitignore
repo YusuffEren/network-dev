@@ -1,0 +1,26 @@
+# .NET build outputs
+bin/
+obj/
+*.exe
+*.dll
+*.pdb
+*.cache
+*.json
+*.txt
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Packet Tracer backups
+*.pkt.*
+
+# Temporary files
+*.tmp
+*.log

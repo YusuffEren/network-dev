@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KOBİ Heterojen LAN Topolojisi</title>
+<style>
+/* ===== CSS RESET & BASE ===== */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-secondary: #111827;
+  --bg-card: rgba(17, 24, 39, 0.65);
+  --glass-border: rgba(255,255,255,0.08);
+  --glass-shadow: rgba(0,0,0,0.4);
+  --text-primary: #e5e7eb;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --accent-blue: #3b82f6;
+  --accent-cyan: #06b6d4;
+  --vlan10: #3b82f6;
+  --vlan20: #f59e0b;
+  --vlan30: #10b981;
+  --vlan40: #ef4444;
+  --vlan99: #8b5cf6;
+  --wan-color: #ec4899;
+  --trunk-color: #a78bfa;
+  --glow-blue: 0 0 20px rgba(59,130,246,0.3);
+  --glow-cyan: 0 0 20px rgba(6,182,212,0.3);
+}
+
+@keyframes fadeInUp {
+  from { opacity:0; transform:translateY(30px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes pulseGlow {
+  0%,100% { filter: drop-shadow(0 0 4px rgba(59,130,246,0.3)); }
+  50% { filter: drop-shadow(0 0 12px rgba(59,130,246,0.6)); }
+}
+@keyframes packetFlow {
+  0% { stroke-dashoffset: 20; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes subtlePulse {
+  0%,100% { opacity:0.6; }
+  50% { opacity:1; }
+}
+@keyframes rotateGlow {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes slideInLeft {
+  from { opacity:0; transform:translateX(-40px); }
+  to { opacity:1; transform:translateX(0); }
+}
+@keyframes slideInRight {
+  from { opacity:0; transform:translateX(40px); }
+  to { opacity:1; transform:translateX(0); }
+}
+@keyframes borderGlow {
+  0%,100% { border-color: rgba(59,130,246,0.2); }
+  50% { border-color: rgba(59,130,246,0.5); }
+}
+
+html { scroll-behavior:smooth; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Background pattern */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 20% 20%, rgba(59,130,246,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(139,92,246,0.05) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, rgba(6,182,212,0.03) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Grid pattern overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ===== HEADER ===== */
+.header {
+  position: relative;
+  z-index: 10;
+  text-align: center;
+  padding: 40px 20px 20px;
+  animation: fadeInUp 0.8s ease-out;
+}
+.header-glow {
+  position: absolute;
+  top: -60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 500px;
+  height: 200px;
+  background: radial-gradient(ellipse, rgba(59,130,246,0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+.header h1 {
+  font-size: 2.4rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, #60a5fa, #a78bfa, #06b6d4);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+  text-shadow: none;
+}
+.header .subtitle {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  font-weight: 300;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+.header .badge-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(10px);
+  color: var(--text-secondary);
+}
+.badge .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  animation: subtlePulse 2s ease-in-out infinite;
+}
+
+/* ===== GLASS CARDS ===== */
+.glass {
+  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 8px 32px var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+
+/* ===== MAIN LAYOUT ===== */
+.main-container {
+  position: relative;
+  z-index: 5;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 0 20px 60px;
+  display: grid;
+  grid-template-columns: 240px 1fr 240px;
+  gap: 20px;
+}
+
+/* ===== SIDE PANELS ===== */
+.side-panel {
+  position: sticky;
+  top: 20px;
+  height: fit-content;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+.side-panel::-webkit-scrollbar { width: 4px; }
+.side-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+.panel-section {
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.panel-title {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+/* Legend */
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  transition: all 0.3s ease;
+  cursor: default;
+}
+.legend-item:last-child { border-bottom: none; }
+.legend-item:hover { padding-left: 6px; }
+.legend-color {
+  width: 12px; height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px currentColor;
+}
+.legend-label {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.legend-label span {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* Stats */
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.stat-item:last-child { border-bottom: none; }
+.stat-label { font-size: 0.78rem; color: var(--text-secondary); }
+.stat-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Line type legend */
+.line-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+.line-sample {
+  width: 40px;
+  height: 2px;
+  flex-shrink: 0;
+  border-radius: 1px;
+}
+.line-trunk {
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--trunk-color) 0 6px, transparent 6px 10px);
+}
+.line-access {
+  height: 2px;
+  background: var(--text-muted);
+}
+.line-wan {
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--wan-color) 0 8px, transparent 8px 12px);
+}
+.line-label { font-size: 0.75rem; color: var(--text-secondary); }
+
+/* OSI Layer badges */
+.osi-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin: 3px 4px 3px 0;
+}
+.osi-l1 { background: rgba(107,114,128,0.2); color: #9ca3af; border: 1px solid rgba(107,114,128,0.3); }
+.osi-l2 { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+.osi-l3 { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+.osi-l7 { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+
+/* ACL list */
+.acl-item {
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: rgba(139,92,246,0.06);
+  border-left: 3px solid var(--vlan99);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  transition: all 0.3s ease;
+}
+.acl-item:hover {
+  background: rgba(139,92,246,0.12);
+  transform: translateX(4px);
+}
+.acl-name { font-weight: 600; color: #c4b5fd; display: block; margin-bottom: 2px; }
+
+/* ===== TOPOLOGY CANVAS ===== */
+.topology-wrapper {
+  position: relative;
+  animation: fadeInUp 1s ease-out 0.2s both;
+}
+
+.topology-canvas {
+  width: 100%;
+  padding: 20px 10px;
+}
+
+.topology-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ===== LAYER LABELS ===== */
+.layer-band {
+  position: absolute;
+  left: -8px;
+  width: calc(100% + 16px);
+  pointer-events: none;
+  border-top: 1px dashed rgba(255,255,255,0.06);
+  padding: 6px 0 0 12px;
+}
+.layer-tag {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 0 0 8px 8px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  background: rgba(6,182,212,0.1);
+  color: rgba(6,182,212,0.7);
+  border: 1px solid rgba(6,182,212,0.15);
+  border-top: none;
+}
+
+/* ===== TOOLTIP ===== */
+.tooltip {
+  position: fixed;
+  z-index: 1000;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: rgba(17,24,39,0.95);
+  border: 1px solid rgba(255,255,255,0.12);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  max-width: 340px;
+  min-width: 220px;
+}
+.tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.tooltip-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tooltip-title .icon-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px rgba(6,182,212,0.5);
+}
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  font-size: 0.78rem;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.tooltip-row:last-child { border-bottom: none; }
+.tooltip-key { color: var(--text-muted); }
+.tooltip-val { color: var(--text-primary); font-weight: 500; font-family: 'Consolas', monospace; }
+
+/* ===== SVG STYLES ===== */
+.device-group { cursor: pointer; }
+.device-group:hover .device-body { filter: brightness(1.3) drop-shadow(0 0 12px rgba(96,165,250,0.4)); }
+.device-body { transition: filter 0.3s ease; }
+
+.link-line { transition: stroke-width 0.3s ease, opacity 0.3s ease; }
+.link-line:hover { stroke-width: 4 !important; opacity: 1 !important; }
+
+.port-label {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 8.5px;
+  fill: var(--text-muted);
+}
+.ip-label {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 9px;
+  fill: var(--accent-cyan);
+  font-weight: 600;
+}
+.device-name {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 12px;
+  fill: var(--text-primary);
+  font-weight: 600;
+  text-anchor: middle;
+}
+.device-role {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 9px;
+  fill: var(--text-muted);
+  text-anchor: middle;
+}
+
+.section-label {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 10px;
+  fill: rgba(6,182,212,0.5);
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+.section-line {
+  stroke: rgba(6,182,212,0.12);
+  stroke-dasharray: 6 4;
+}
+
+/* Animated packet dots */
+.packet-dot {
+  r: 3;
+  fill: var(--accent-cyan);
+  filter: drop-shadow(0 0 4px rgba(6,182,212,0.6));
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1200px) {
+  .main-container {
+    grid-template-columns: 1fr;
+  }
+  .side-panel {
+    position: static;
+    max-height: none;
+  }
+  .main-container > .side-panel:first-child { order: 2; }
+  .main-container > .topology-wrapper { order: 1; }
+  .main-container > .side-panel:last-child { order: 3; }
+}
+
+@media (max-width: 768px) {
+  .header h1 { font-size: 1.6rem; }
+  .header .subtitle { font-size: 0.8rem; }
+}
+
+/* ===== PRINT ===== */
+@media print {
+  body { background: #fff !important; color: #1a1a1a !important; }
+  body::before, body::after { display: none !important; }
+  .glass { background: #f9fafb !important; border-color: #e5e7eb !important; box-shadow: none !important; }
+  .header h1 { -webkit-text-fill-color: #1e3a5f !important; }
+  .tooltip { display: none !important; }
+  .side-panel { position: static !important; }
+  .main-container { grid-template-columns: 200px 1fr 200px !important; }
+  .device-name { fill: #1a1a1a !important; }
+  .ip-label { fill: #2563eb !important; }
+  .port-label { fill: #6b7280 !important; }
+  .section-label { fill: #0891b2 !important; }
+  @page { size: A3 landscape; margin: 10mm; }
+}
+
+/* ===== FOOTER ===== */
+.footer {
+  text-align: center;
+  padding: 30px 20px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  position: relative;
+  z-index: 5;
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-glow"></div>
+  <h1>KOBİ Heterojen LAN Topolojisi</h1>
+  <p class="subtitle">Kurumsal Yerel Alan Ağı &mdash; Etkileşimli Topoloji Diyagramı</p>
+  <div class="badge-row">
+    <span class="badge"><span class="dot" style="background:#10b981;"></span> 5 VLAN</span>
+    <span class="badge"><span class="dot" style="background:#3b82f6;"></span> 5 Ağ Cihazı</span>
+    <span class="badge"><span class="dot" style="background:#f59e0b;"></span> 4 Sunucu</span>
+    <span class="badge"><span class="dot" style="background:#ef4444;"></span> 20 Son Kullanıcı</span>
+    <span class="badge"><span class="dot" style="background:#8b5cf6;"></span> NAT/PAT + ACL</span>
+  </div>
+</header>
+
+<!-- TOOLTIP -->
+<div class="tooltip" id="tooltip"></div>
+
+<!-- MAIN LAYOUT -->
+<div class="main-container">
+
+  <!-- LEFT PANEL -->
+  <aside class="side-panel" style="animation: slideInLeft 0.8s ease-out 0.4s both;">
+    <!-- VLAN Legend -->
+    <div class="glass panel-section">
+      <div class="panel-title">VLAN Renk Haritası</div>
+      <div class="legend-item">
+        <div class="legend-color" style="background:var(--vlan10); color:var(--vlan10);"></div>
+        <div class="legend-label">VLAN 10 &mdash; Sunucular<span>10.10.10.0/24</span></div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background:var(--vlan20); color:var(--vlan20);"></div>
+        <div class="legend-label">VLAN 20 &mdash; Muhasebe<span>10.10.20.0/24</span></div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background:var(--vlan30); color:var(--vlan30);"></div>
+        <div class="legend-label">VLAN 30 &mdash; Normal Kullanıcılar<span>10.10.30.0/24</span></div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background:var(--vlan40); color:var(--vlan40);"></div>
+        <div class="legend-label">VLAN 40 &mdash; Misafirler<span>10.10.40.0/24</span></div>
+      </div>
+      <div class="legend-item">
+        <div class="legend-color" style="background:var(--vlan99); color:var(--vlan99);"></div>
+        <div class="legend-label">VLAN 99 &mdash; Yönetim<span>10.10.99.0/24</span></div>
+      </div>
+    </div>
+
+    <!-- Connection Types -->
+    <div class="glass panel-section">
+      <div class="panel-title">Bağlantı Türleri</div>
+      <div class="line-legend-item">
+        <div class="line-sample line-wan"></div>
+        <div class="line-label">WAN Bağlantısı</div>
+      </div>
+      <div class="line-legend-item">
+        <div class="line-sample line-trunk"></div>
+        <div class="line-label">Trunk Bağlantısı</div>
+      </div>
+      <div class="line-legend-item">
+        <div class="line-sample line-access"></div>
+        <div class="line-label">Erişim Bağlantısı</div>
+      </div>
+    </div>
+
+    <!-- OSI Layers -->
+    <div class="glass panel-section">
+      <div class="panel-title">OSI Katman Etiketleri</div>
+      <div style="display:flex; flex-wrap:wrap; gap:4px;">
+        <span class="osi-badge osi-l1">L1 Fiziksel</span>
+        <span class="osi-badge osi-l2">L2 Veri Bağı</span>
+        <span class="osi-badge osi-l3">L3 Ağ</span>
+        <span class="osi-badge osi-l7">L7 Uygulama</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: TOPOLOGY -->
+  <div class="topology-wrapper">
+    <div class="topology-canvas">
+      <svg id="topologySvg" class="topology-svg" viewBox="0 0 960 1420" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <!-- Gradients -->
+          <linearGradient id="gradRouter" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1e3a5f"/>
+            <stop offset="100%" stop-color="#0f2439"/>
+          </linearGradient>
+          <linearGradient id="gradSwitch" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1a3347"/>
+            <stop offset="100%" stop-color="#0d1f2d"/>
+          </linearGradient>
+          <linearGradient id="gradServer" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1b2d4a"/>
+            <stop offset="100%" stop-color="#0e1a2e"/>
+          </linearGradient>
+          <linearGradient id="gradPC" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1f2937"/>
+            <stop offset="100%" stop-color="#111827"/>
+          </linearGradient>
+          <linearGradient id="gradInternet" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#312e81"/>
+            <stop offset="100%" stop-color="#1e1b4b"/>
+          </linearGradient>
+
+          <!-- Glow filters -->
+          <filter id="glowBlue" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feFlood flood-color="#3b82f6" flood-opacity="0.3"/>
+            <feComposite in2="blur" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowCyan" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feFlood flood-color="#06b6d4" flood-opacity="0.3"/>
+            <feComposite in2="blur" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowAmber" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feFlood flood-color="#f59e0b" flood-opacity="0.3"/>
+            <feComposite in2="blur" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowGreen" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feFlood flood-color="#10b981" flood-opacity="0.3"/>
+            <feComposite in2="blur" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowRed" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feFlood flood-color="#ef4444" flood-opacity="0.3"/>
+            <feComposite in2="blur" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowPurple" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feFlood flood-color="#8b5cf6" flood-opacity="0.3"/>
+            <feComposite in2="blur" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="glowPink" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feFlood flood-color="#ec4899" flood-opacity="0.35"/>
+            <feComposite in2="blur" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+          <filter id="shadowDevice" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/>
+          </filter>
+
+          <!-- Animated dashes for trunk -->
+          <pattern id="trunkPattern" patternUnits="userSpaceOnUse" width="16" height="4">
+            <rect width="10" height="4" fill="#a78bfa" rx="1"/>
+          </pattern>
+        </defs>
+
+        <!-- ============ SECTION DIVIDERS ============ -->
+        <!-- Internet/WAN Section -->
+        <line x1="40" y1="35" x2="920" y2="35" class="section-line"/>
+        <text x="480" y="26" class="section-label" text-anchor="middle">İNTERNET / WAN</text>
+        <rect x="38" y="30" width="884" height="280" rx="12" fill="none" stroke="rgba(236,72,153,0.06)" stroke-width="1" stroke-dasharray="8 6"/>
+
+        <!-- Core/Distribution Section -->
+        <line x1="40" y1="360" x2="920" y2="360" class="section-line"/>
+        <text x="480" y="351" class="section-label" text-anchor="middle">ÇEKİRDEK / DAĞITIM</text>
+        <rect x="38" y="355" width="884" height="310" rx="12" fill="none" stroke="rgba(6,182,212,0.06)" stroke-width="1" stroke-dasharray="8 6"/>
+
+        <!-- Access Section -->
+        <line x1="40" y1="715" x2="920" y2="715" class="section-line"/>
+        <text x="480" y="706" class="section-label" text-anchor="middle">ERİŞİM KATMANI</text>
+        <rect x="38" y="710" width="884" height="700" rx="12" fill="none" stroke="rgba(16,185,129,0.06)" stroke-width="1" stroke-dasharray="8 6"/>
+
+
+        <!-- ============ CONNECTIONS (drawn first, behind devices) ============ -->
+
+        <!-- WAN Link: Router1-ISP <-> Router0-Edge -->
+        <line x1="480" y1="145" x2="480" y2="265" stroke="#ec4899" stroke-width="3" stroke-dasharray="12 6" opacity="0.7" class="link-line">
+          <animate attributeName="stroke-dashoffset" from="36" to="0" dur="2s" repeatCount="indefinite"/>
+        </line>
+        <!-- Port labels WAN -->
+        <text x="440" y="160" class="port-label" text-anchor="end">G0/0</text>
+        <text x="440" y="260" class="port-label" text-anchor="end">G0/1</text>
+        <!-- IP labels WAN -->
+        <text x="520" y="175" class="ip-label">198.51.100.1</text>
+        <text x="520" y="195" class="ip-label" style="fill:#ec4899;font-size:8px;">203.0.113.0/30</text>
+        <text x="520" y="250" class="ip-label">203.0.113.1</text>
+        <!-- OSI badge on WAN link -->
+        <rect x="505" y="205" width="30" height="16" rx="4" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+        <text x="520" y="216" text-anchor="middle" style="font-size:8px;fill:#60a5fa;font-weight:700;">L3</text>
+
+        <!-- Link: Router0-Edge <-> Switch0-Core -->
+        <line x1="480" y1="340" x2="480" y2="460" stroke="#06b6d4" stroke-width="2.5" opacity="0.6" class="link-line"/>
+        <text x="440" y="352" class="port-label" text-anchor="end">G0/0</text>
+        <text x="440" y="458" class="port-label" text-anchor="end">G1/0/1</text>
+        <text x="520" y="370" class="ip-label">10.10.100.1</text>
+        <text x="520" y="388" class="ip-label" style="fill:rgba(6,182,212,0.6);font-size:8px;">10.10.100.0/30</text>
+        <text x="520" y="445" class="ip-label">10.10.100.2</text>
+        <!-- L3 badge -->
+        <rect x="505" y="397" width="30" height="16" rx="4" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+        <text x="520" y="408" text-anchor="middle" style="font-size:8px;fill:#60a5fa;font-weight:700;">L3</text>
+
+        <!-- Trunk: Switch0-Core <-> Switch1-Access -->
+        <line x1="380" y1="555" x2="280" y2="770" stroke="#a78bfa" stroke-width="3.5" stroke-dasharray="10 5" opacity="0.6" class="link-line">
+          <animate attributeName="stroke-dashoffset" from="30" to="0" dur="1.8s" repeatCount="indefinite"/>
+        </line>
+        <text x="360" y="570" class="port-label" text-anchor="end">G1/0/2</text>
+        <text x="250" y="770" class="port-label" text-anchor="end">F0/24</text>
+        <!-- Trunk info -->
+        <rect x="275" y="640" width="110" height="36" rx="6" fill="rgba(139,92,246,0.08)" stroke="rgba(139,92,246,0.2)" stroke-width="0.5"/>
+        <text x="330" y="654" text-anchor="middle" style="font-size:8px;fill:#c4b5fd;font-weight:600;">TRUNK</text>
+        <text x="330" y="668" text-anchor="middle" style="font-size:7px;fill:#a78bfa;">VLAN 10,20,30,99</text>
+        <!-- L2 badge -->
+        <rect x="295" y="616" width="26" height="15" rx="4" fill="rgba(245,158,11,0.15)" stroke="rgba(245,158,11,0.3)" stroke-width="0.5"/>
+        <text x="308" y="626" text-anchor="middle" style="font-size:7.5px;fill:#fbbf24;font-weight:700;">L2</text>
+
+        <!-- Trunk: Switch0-Core <-> Switch2-Access -->
+        <line x1="580" y1="555" x2="680" y2="770" stroke="#a78bfa" stroke-width="3.5" stroke-dasharray="10 5" opacity="0.6" class="link-line">
+          <animate attributeName="stroke-dashoffset" from="30" to="0" dur="1.8s" repeatCount="indefinite"/>
+        </line>
+        <text x="600" y="570" class="port-label">G1/0/3</text>
+        <text x="700" y="770" class="port-label">F0/24</text>
+        <!-- Trunk info -->
+        <rect x="585" y="640" width="100" height="36" rx="6" fill="rgba(139,92,246,0.08)" stroke="rgba(139,92,246,0.2)" stroke-width="0.5"/>
+        <text x="635" y="654" text-anchor="middle" style="font-size:8px;fill:#c4b5fd;font-weight:600;">TRUNK</text>
+        <text x="635" y="668" text-anchor="middle" style="font-size:7px;fill:#a78bfa;">VLAN 10,40,99</text>
+        <!-- L2 badge -->
+        <rect x="645" y="616" width="26" height="15" rx="4" fill="rgba(245,158,11,0.15)" stroke="rgba(245,158,11,0.3)" stroke-width="0.5"/>
+        <text x="658" y="626" text-anchor="middle" style="font-size:7.5px;fill:#fbbf24;font-weight:700;">L2</text>
+
+
+        <!-- ===== Access links from Switch1 to PCs ===== -->
+        <!-- Muhasebe PCs (VLAN 20) - 4 PCs -->
+        <line x1="180" y1="855" x2="80" y2="955" stroke="#f59e0b" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <line x1="230" y1="855" x2="180" y2="955" stroke="#f59e0b" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <line x1="280" y1="855" x2="280" y2="955" stroke="#f59e0b" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <line x1="330" y1="855" x2="380" y2="955" stroke="#f59e0b" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <!-- Port labels Muhasebe -->
+        <text x="70" y="950" class="port-label" text-anchor="middle">F0/1</text>
+        <text x="170" y="950" class="port-label" text-anchor="middle">F0/2</text>
+        <text x="270" y="950" class="port-label" text-anchor="middle">F0/3</text>
+        <text x="370" y="950" class="port-label" text-anchor="middle">F0/4</text>
+
+        <!-- Normal PCs (VLAN 30) - show 4 representative + cluster indicator -->
+        <line x1="180" y1="855" x2="80" y2="1105" stroke="#10b981" stroke-width="1.5" opacity="0.35" class="link-line"/>
+        <line x1="230" y1="855" x2="180" y2="1105" stroke="#10b981" stroke-width="1.5" opacity="0.35" class="link-line"/>
+        <line x1="280" y1="855" x2="280" y2="1105" stroke="#10b981" stroke-width="1.5" opacity="0.35" class="link-line"/>
+        <line x1="330" y1="855" x2="380" y2="1105" stroke="#10b981" stroke-width="1.5" opacity="0.35" class="link-line"/>
+        <!-- Port labels Normal -->
+        <text x="70" y="1100" class="port-label" text-anchor="middle">F0/5</text>
+        <text x="170" y="1100" class="port-label" text-anchor="middle">F0/8</text>
+        <text x="270" y="1100" class="port-label" text-anchor="middle">F0/12</text>
+        <text x="370" y="1100" class="port-label" text-anchor="middle">F0/18</text>
+
+        <!-- L1 badge near access links -->
+        <rect x="105" y="895" width="26" height="15" rx="4" fill="rgba(107,114,128,0.15)" stroke="rgba(107,114,128,0.3)" stroke-width="0.5"/>
+        <text x="118" y="905" text-anchor="middle" style="font-size:7.5px;fill:#9ca3af;font-weight:700;">L1</text>
+
+        <!-- ===== Access links from Switch2 to Servers & Guests ===== -->
+        <!-- Servers (VLAN 10) - 4 servers -->
+        <line x1="590" y1="855" x2="540" y2="955" stroke="#3b82f6" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <line x1="640" y1="855" x2="640" y2="955" stroke="#3b82f6" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <line x1="690" y1="855" x2="740" y2="955" stroke="#3b82f6" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <line x1="740" y1="855" x2="840" y2="955" stroke="#3b82f6" stroke-width="1.5" opacity="0.4" class="link-line"/>
+        <!-- Port labels Servers -->
+        <text x="530" y="950" class="port-label" text-anchor="middle">F0/1</text>
+        <text x="630" y="950" class="port-label" text-anchor="middle">F0/2</text>
+        <text x="730" y="950" class="port-label" text-anchor="middle">F0/3</text>
+        <text x="830" y="950" class="port-label" text-anchor="middle">F0/4</text>
+
+        <!-- L7 badge near servers -->
+        <rect x="665" y="930" width="26" height="15" rx="4" fill="rgba(16,185,129,0.15)" stroke="rgba(16,185,129,0.3)" stroke-width="0.5"/>
+        <text x="678" y="940" text-anchor="middle" style="font-size:7.5px;fill:#34d399;font-weight:700;">L7</text>
+
+        <!-- Guest PCs (VLAN 40) -->
+        <line x1="640" y1="855" x2="600" y2="1155" stroke="#ef4444" stroke-width="1.5" opacity="0.35" class="link-line"/>
+        <line x1="720" y1="855" x2="760" y2="1155" stroke="#ef4444" stroke-width="1.5" opacity="0.35" class="link-line"/>
+        <text x="590" y="1150" class="port-label" text-anchor="middle">F0/5</text>
+        <text x="750" y="1150" class="port-label" text-anchor="middle">F0/6</text>
+
+
+        <!-- ============ DEVICES ============ -->
+
+        <!-- INTERNET CLOUD -->
+        <g class="device-group" data-device="internet">
+          <g transform="translate(480, 75)" class="device-body" filter="url(#shadowDevice)">
+            <!-- Cloud shape -->
+            <ellipse cx="0" cy="0" rx="65" ry="30" fill="url(#gradInternet)" stroke="rgba(139,92,246,0.4)" stroke-width="1.5"/>
+            <ellipse cx="-25" cy="-10" rx="25" ry="18" fill="url(#gradInternet)" stroke="rgba(139,92,246,0.3)" stroke-width="1"/>
+            <ellipse cx="25" cy="-10" rx="25" ry="18" fill="url(#gradInternet)" stroke="rgba(139,92,246,0.3)" stroke-width="1"/>
+            <ellipse cx="0" cy="-15" rx="30" ry="18" fill="url(#gradInternet)" stroke="rgba(139,92,246,0.3)" stroke-width="1"/>
+            <!-- Globe icon -->
+            <circle cx="0" cy="-3" r="12" fill="none" stroke="rgba(167,139,250,0.6)" stroke-width="1"/>
+            <ellipse cx="0" cy="-3" rx="6" ry="12" fill="none" stroke="rgba(167,139,250,0.4)" stroke-width="0.7"/>
+            <line x1="-12" y1="-3" x2="12" y2="-3" stroke="rgba(167,139,250,0.4)" stroke-width="0.7"/>
+            <line x1="-10" y1="-9" x2="10" y2="-9" stroke="rgba(167,139,250,0.3)" stroke-width="0.5"/>
+            <line x1="-10" y1="3" x2="10" y2="3" stroke="rgba(167,139,250,0.3)" stroke-width="0.5"/>
+          </g>
+          <text x="480" y="120" class="device-name">İnternet</text>
+        </g>
+
+        <!-- ROUTER1-ISP -->
+        <g class="device-group" data-device="router1" data-info="Router1-ISP|ISP Simülasyonu|G0/0: 198.51.100.1|G0/0 → 203.0.113.2|Katman: L3|Tür: Yönlendirici">
+          <g transform="translate(480, 180)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-55" y="-25" width="110" height="50" rx="10" fill="url(#gradRouter)" stroke="rgba(236,72,153,0.4)" stroke-width="1.5"/>
+            <!-- Router icon: circle with arrows -->
+            <circle cx="-25" cy="0" r="10" fill="none" stroke="rgba(236,72,153,0.5)" stroke-width="1.2"/>
+            <line x1="-25" y1="-6" x2="-25" y2="6" stroke="rgba(236,72,153,0.6)" stroke-width="1.2"/>
+            <line x1="-31" y1="0" x2="-19" y2="0" stroke="rgba(236,72,153,0.6)" stroke-width="1.2"/>
+            <polygon points="-25,-8 -23,-4 -27,-4" fill="rgba(236,72,153,0.6)"/>
+            <polygon points="-17,0 -21,2 -21,-2" fill="rgba(236,72,153,0.6)"/>
+            <!-- Label -->
+            <text x="10" y="-4" style="font-size:9.5px;fill:#f9a8d4;font-weight:700;font-family:'Segoe UI',sans-serif;">Router1</text>
+            <text x="10" y="10" style="font-size:7.5px;fill:#9ca3af;font-family:'Segoe UI',sans-serif;">ISP</text>
+          </g>
+        </g>
+
+        <!-- ROUTER0-EDGE -->
+        <g class="device-group" data-device="router0" data-info="Router0-Edge|Sınır Yönlendirici|G0/1: 203.0.113.1 (WAN)|G0/0: 10.10.100.1 (LAN)|NAT/PAT Aktif|Varsayılan Ağ Geçidi|Katman: L3">
+          <g transform="translate(480, 300)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-65" y="-30" width="130" height="60" rx="12" fill="url(#gradRouter)" stroke="rgba(6,182,212,0.4)" stroke-width="1.5"/>
+            <!-- Router icon -->
+            <circle cx="-32" cy="0" r="13" fill="none" stroke="rgba(6,182,212,0.5)" stroke-width="1.5"/>
+            <line x1="-32" y1="-7" x2="-32" y2="7" stroke="rgba(6,182,212,0.6)" stroke-width="1.3"/>
+            <line x1="-39" y1="0" x2="-25" y2="0" stroke="rgba(6,182,212,0.6)" stroke-width="1.3"/>
+            <polygon points="-32,-9 -29.5,-5 -34.5,-5" fill="rgba(6,182,212,0.6)"/>
+            <polygon points="-23,0 -27,2.5 -27,-2.5" fill="rgba(6,182,212,0.6)"/>
+            <!-- Labels -->
+            <text x="8" y="-8" style="font-size:10.5px;fill:#67e8f9;font-weight:700;font-family:'Segoe UI',sans-serif;">Router0</text>
+            <text x="8" y="6" style="font-size:8px;fill:#9ca3af;font-family:'Segoe UI',sans-serif;">Sınır (Edge)</text>
+            <!-- NAT badge -->
+            <rect x="8" y="12" width="42" height="14" rx="4" fill="rgba(6,182,212,0.15)" stroke="rgba(6,182,212,0.3)" stroke-width="0.5"/>
+            <text x="29" y="22" text-anchor="middle" style="font-size:7.5px;fill:#22d3ee;font-weight:600;">NAT/PAT</text>
+          </g>
+        </g>
+
+        <!-- SWITCH0-L3-CORE -->
+        <g class="device-group" data-device="switch0" data-info="Switch0-L3-Core|L3 Çekirdek Anahtar|Inter-VLAN Yönlendirme|SVI VLAN10: 10.10.10.1|SVI VLAN20: 10.10.20.1|SVI VLAN30: 10.10.30.1|SVI VLAN40: 10.10.40.1|SVI VLAN99: 10.10.99.1|G1/0/1: 10.10.100.2|ACL 110, 120, 130, 140 Aktif|Katman: L3">
+          <g transform="translate(480, 505)" class="device-body" filter="url(#shadowDevice)">
+            <!-- Main body -->
+            <rect x="-90" y="-40" width="180" height="80" rx="14" fill="url(#gradSwitch)" stroke="rgba(139,92,246,0.4)" stroke-width="1.5"/>
+            <!-- Inner glow ring -->
+            <rect x="-85" y="-35" width="170" height="70" rx="11" fill="none" stroke="rgba(139,92,246,0.08)" stroke-width="1"/>
+            <!-- Switch icon: stacked layers -->
+            <rect x="-60" y="-16" width="28" height="6" rx="2" fill="none" stroke="rgba(139,92,246,0.5)" stroke-width="1"/>
+            <rect x="-58" y="-22" width="24" height="5" rx="2" fill="none" stroke="rgba(139,92,246,0.35)" stroke-width="0.8"/>
+            <rect x="-56" y="-27" width="20" height="4" rx="2" fill="none" stroke="rgba(139,92,246,0.25)" stroke-width="0.6"/>
+            <!-- Port LEDs -->
+            <circle cx="-54" cy="-4" r="2" fill="#10b981" opacity="0.7"><animate attributeName="opacity" values="0.4;1;0.4" dur="2s" repeatCount="indefinite"/></circle>
+            <circle cx="-46" cy="-4" r="2" fill="#10b981" opacity="0.7"><animate attributeName="opacity" values="0.5;1;0.5" dur="1.7s" repeatCount="indefinite"/></circle>
+            <circle cx="-38" cy="-4" r="2" fill="#f59e0b" opacity="0.6"><animate attributeName="opacity" values="0.3;0.9;0.3" dur="2.3s" repeatCount="indefinite"/></circle>
+            <!-- Labels -->
+            <text x="0" y="-14" style="font-size:11px;fill:#c4b5fd;font-weight:700;font-family:'Segoe UI',sans-serif;">Switch0</text>
+            <text x="0" y="2" style="font-size:8.5px;fill:#9ca3af;font-family:'Segoe UI',sans-serif;">L3 Çekirdek Anahtar</text>
+            <!-- SVI badges -->
+            <g transform="translate(-65, 14)">
+              <rect x="0" y="0" width="26" height="12" rx="3" fill="rgba(59,130,246,0.2)" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+              <text x="13" y="9" text-anchor="middle" style="font-size:6.5px;fill:#60a5fa;font-weight:600;">V10</text>
+              <rect x="30" y="0" width="26" height="12" rx="3" fill="rgba(245,158,11,0.2)" stroke="rgba(245,158,11,0.3)" stroke-width="0.5"/>
+              <text x="43" y="9" text-anchor="middle" style="font-size:6.5px;fill:#fbbf24;font-weight:600;">V20</text>
+              <rect x="60" y="0" width="26" height="12" rx="3" fill="rgba(16,185,129,0.2)" stroke="rgba(16,185,129,0.3)" stroke-width="0.5"/>
+              <text x="73" y="9" text-anchor="middle" style="font-size:6.5px;fill:#34d399;font-weight:600;">V30</text>
+              <rect x="90" y="0" width="26" height="12" rx="3" fill="rgba(239,68,68,0.2)" stroke="rgba(239,68,68,0.3)" stroke-width="0.5"/>
+              <text x="103" y="9" text-anchor="middle" style="font-size:6.5px;fill:#f87171;font-weight:600;">V40</text>
+              <rect x="120" y="0" width="26" height="12" rx="3" fill="rgba(139,92,246,0.2)" stroke="rgba(139,92,246,0.3)" stroke-width="0.5"/>
+              <text x="133" y="9" text-anchor="middle" style="font-size:6.5px;fill:#a78bfa;font-weight:600;">V99</text>
+            </g>
+          </g>
+        </g>
+
+        <!-- ACL Annotations near Core Switch -->
+        <g transform="translate(680, 480)">
+          <rect x="0" y="0" width="120" height="72" rx="8" fill="rgba(139,92,246,0.06)" stroke="rgba(139,92,246,0.2)" stroke-width="0.8" stroke-dasharray="4 3"/>
+          <text x="60" y="16" text-anchor="middle" style="font-size:7.5px;fill:#a78bfa;font-weight:700;letter-spacing:1px;">ACL POLİTİKALARI</text>
+          <text x="12" y="30" style="font-size:7px;fill:#c4b5fd;">ACL 110 → Misafir Kısıtlama</text>
+          <text x="12" y="42" style="font-size:7px;fill:#c4b5fd;">ACL 120 → Sunucu Erişimi</text>
+          <text x="12" y="54" style="font-size:7px;fill:#c4b5fd;">ACL 130 → Muhasebe İzolasyonu</text>
+          <text x="12" y="66" style="font-size:7px;fill:#c4b5fd;">ACL 140 → Yönetim Güvenliği</text>
+        </g>
+
+        <!-- SWITCH1-ACCESS -->
+        <g class="device-group" data-device="switch1" data-info="Switch1-Access|L2 Erişim Anahtarı|VLAN 20: Muhasebe (F0/1-4)|VLAN 30: Normal Kullanıcılar (F0/5-18)|VLAN 99: Yönetim|F0/24: Trunk → Switch0|Port Security Aktif|Katman: L2">
+          <g transform="translate(255, 815)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-75" y="-30" width="150" height="60" rx="12" fill="url(#gradSwitch)" stroke="rgba(245,158,11,0.35)" stroke-width="1.5"/>
+            <!-- Switch icon -->
+            <rect x="-52" y="-12" width="24" height="5" rx="2" fill="none" stroke="rgba(245,158,11,0.5)" stroke-width="1"/>
+            <rect x="-50" y="-17" width="20" height="4" rx="2" fill="none" stroke="rgba(245,158,11,0.35)" stroke-width="0.8"/>
+            <!-- LED dots -->
+            <circle cx="-46" cy="0" r="1.8" fill="#10b981" opacity="0.6"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.5s" repeatCount="indefinite"/></circle>
+            <circle cx="-39" cy="0" r="1.8" fill="#10b981" opacity="0.6"><animate attributeName="opacity" values="0.5;1;0.5" dur="1.8s" repeatCount="indefinite"/></circle>
+            <!-- Labels -->
+            <text x="5" y="-8" style="font-size:10px;fill:#fbbf24;font-weight:700;font-family:'Segoe UI',sans-serif;">Switch1</text>
+            <text x="5" y="6" style="font-size:8px;fill:#9ca3af;font-family:'Segoe UI',sans-serif;">L2 Erişim</text>
+            <!-- VLAN tags -->
+            <rect x="-15" y="14" width="30" height="11" rx="3" fill="rgba(245,158,11,0.15)" stroke="rgba(245,158,11,0.3)" stroke-width="0.5"/>
+            <text x="0" y="22" text-anchor="middle" style="font-size:6px;fill:#fbbf24;font-weight:600;">V20</text>
+            <rect x="20" y="14" width="30" height="11" rx="3" fill="rgba(16,185,129,0.15)" stroke="rgba(16,185,129,0.3)" stroke-width="0.5"/>
+            <text x="35" y="22" text-anchor="middle" style="font-size:6px;fill:#34d399;font-weight:600;">V30</text>
+          </g>
+        </g>
+
+        <!-- SWITCH2-ACCESS -->
+        <g class="device-group" data-device="switch2" data-info="Switch2-Access|L2 Erişim Anahtarı|VLAN 10: Sunucular (F0/1-4)|VLAN 40: Misafirler (F0/5-6)|VLAN 99: Yönetim|F0/24: Trunk → Switch0|Port Security Aktif|Katman: L2">
+          <g transform="translate(700, 815)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-75" y="-30" width="150" height="60" rx="12" fill="url(#gradSwitch)" stroke="rgba(59,130,246,0.35)" stroke-width="1.5"/>
+            <!-- Switch icon -->
+            <rect x="-52" y="-12" width="24" height="5" rx="2" fill="none" stroke="rgba(59,130,246,0.5)" stroke-width="1"/>
+            <rect x="-50" y="-17" width="20" height="4" rx="2" fill="none" stroke="rgba(59,130,246,0.35)" stroke-width="0.8"/>
+            <!-- LED dots -->
+            <circle cx="-46" cy="0" r="1.8" fill="#3b82f6" opacity="0.6"><animate attributeName="opacity" values="0.4;1;0.4" dur="1.6s" repeatCount="indefinite"/></circle>
+            <circle cx="-39" cy="0" r="1.8" fill="#10b981" opacity="0.6"><animate attributeName="opacity" values="0.3;0.9;0.3" dur="2s" repeatCount="indefinite"/></circle>
+            <!-- Labels -->
+            <text x="5" y="-8" style="font-size:10px;fill:#60a5fa;font-weight:700;font-family:'Segoe UI',sans-serif;">Switch2</text>
+            <text x="5" y="6" style="font-size:8px;fill:#9ca3af;font-family:'Segoe UI',sans-serif;">L2 Erişim</text>
+            <!-- VLAN tags -->
+            <rect x="-15" y="14" width="30" height="11" rx="3" fill="rgba(59,130,246,0.15)" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <text x="0" y="22" text-anchor="middle" style="font-size:6px;fill:#60a5fa;font-weight:600;">V10</text>
+            <rect x="20" y="14" width="30" height="11" rx="3" fill="rgba(239,68,68,0.15)" stroke="rgba(239,68,68,0.3)" stroke-width="0.5"/>
+            <text x="35" y="22" text-anchor="middle" style="font-size:6px;fill:#f87171;font-weight:600;">V40</text>
+          </g>
+        </g>
+
+
+        <!-- ============ SERVERS (VLAN 10) ============ -->
+        <!-- Web Server -->
+        <g class="device-group" data-device="webserver" data-info="Web Sunucu|IP: 10.10.10.10|VLAN 10|HTTP (80) / HTTPS (443)|Switch2 F0/1|Katman: L7">
+          <g transform="translate(540, 1000)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-38" y="-28" width="76" height="56" rx="8" fill="url(#gradServer)" stroke="rgba(59,130,246,0.35)" stroke-width="1.2"/>
+            <!-- Server rack icon -->
+            <rect x="-18" y="-18" width="12" height="36" rx="2" fill="none" stroke="rgba(59,130,246,0.4)" stroke-width="0.8"/>
+            <line x1="-18" y1="-8" x2="-6" y2="-8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="0" x2="-6" y2="0" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="8" x2="-6" y2="8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <circle cx="-9" cy="-13" r="1.5" fill="#3b82f6" opacity="0.7"><animate attributeName="opacity" values="0.3;1;0.3" dur="1.2s" repeatCount="indefinite"/></circle>
+            <circle cx="-9" cy="-3" r="1.5" fill="#10b981" opacity="0.5"/>
+            <!-- Label -->
+            <text x="10" y="-6" style="font-size:8px;fill:#60a5fa;font-weight:600;">Web</text>
+            <text x="10" y="5" style="font-size:6.5px;fill:#9ca3af;">Sunucu</text>
+            <text x="10" y="17" style="font-size:6px;fill:#06b6d4;font-family:Consolas,monospace;">10.10.10.10</text>
+          </g>
+        </g>
+
+        <!-- App Server -->
+        <g class="device-group" data-device="appserver" data-info="Uygulama Sunucu|IP: 10.10.10.20|VLAN 10|TCP 8080|Switch2 F0/2|Katman: L7">
+          <g transform="translate(640, 1000)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-38" y="-28" width="76" height="56" rx="8" fill="url(#gradServer)" stroke="rgba(59,130,246,0.35)" stroke-width="1.2"/>
+            <rect x="-18" y="-18" width="12" height="36" rx="2" fill="none" stroke="rgba(59,130,246,0.4)" stroke-width="0.8"/>
+            <line x1="-18" y1="-8" x2="-6" y2="-8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="0" x2="-6" y2="0" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="8" x2="-6" y2="8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <circle cx="-9" cy="-13" r="1.5" fill="#3b82f6" opacity="0.7"><animate attributeName="opacity" values="0.4;1;0.4" dur="1.4s" repeatCount="indefinite"/></circle>
+            <circle cx="-9" cy="-3" r="1.5" fill="#10b981" opacity="0.5"/>
+            <text x="10" y="-6" style="font-size:8px;fill:#60a5fa;font-weight:600;">Uygulama</text>
+            <text x="10" y="5" style="font-size:6.5px;fill:#9ca3af;">Sunucu</text>
+            <text x="10" y="17" style="font-size:6px;fill:#06b6d4;font-family:Consolas,monospace;">10.10.10.20</text>
+          </g>
+        </g>
+
+        <!-- DNS Server -->
+        <g class="device-group" data-device="dnsserver" data-info="DNS Sunucu|IP: 10.10.10.30|VLAN 10|UDP/TCP 53|Switch2 F0/3|Katman: L7">
+          <g transform="translate(740, 1000)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-38" y="-28" width="76" height="56" rx="8" fill="url(#gradServer)" stroke="rgba(59,130,246,0.35)" stroke-width="1.2"/>
+            <rect x="-18" y="-18" width="12" height="36" rx="2" fill="none" stroke="rgba(59,130,246,0.4)" stroke-width="0.8"/>
+            <line x1="-18" y1="-8" x2="-6" y2="-8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="0" x2="-6" y2="0" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="8" x2="-6" y2="8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <circle cx="-9" cy="-13" r="1.5" fill="#f59e0b" opacity="0.7"><animate attributeName="opacity" values="0.3;0.9;0.3" dur="1.6s" repeatCount="indefinite"/></circle>
+            <circle cx="-9" cy="-3" r="1.5" fill="#10b981" opacity="0.5"/>
+            <text x="10" y="-6" style="font-size:8px;fill:#60a5fa;font-weight:600;">DNS</text>
+            <text x="10" y="5" style="font-size:6.5px;fill:#9ca3af;">Sunucu</text>
+            <text x="10" y="17" style="font-size:6px;fill:#06b6d4;font-family:Consolas,monospace;">10.10.10.30</text>
+          </g>
+        </g>
+
+        <!-- DHCP Server -->
+        <g class="device-group" data-device="dhcpserver" data-info="DHCP Sunucu|IP: 10.10.10.40|VLAN 10|UDP 67/68|Switch2 F0/4|Katman: L7">
+          <g transform="translate(840, 1000)" class="device-body" filter="url(#shadowDevice)">
+            <rect x="-38" y="-28" width="76" height="56" rx="8" fill="url(#gradServer)" stroke="rgba(59,130,246,0.35)" stroke-width="1.2"/>
+            <rect x="-18" y="-18" width="12" height="36" rx="2" fill="none" stroke="rgba(59,130,246,0.4)" stroke-width="0.8"/>
+            <line x1="-18" y1="-8" x2="-6" y2="-8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="0" x2="-6" y2="0" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <line x1="-18" y1="8" x2="-6" y2="8" stroke="rgba(59,130,246,0.3)" stroke-width="0.5"/>
+            <circle cx="-9" cy="-13" r="1.5" fill="#10b981" opacity="0.7"><animate attributeName="opacity" values="0.5;1;0.5" dur="1.3s" repeatCount="indefinite"/></circle>
+            <circle cx="-9" cy="-3" r="1.5" fill="#10b981" opacity="0.5"/>
+            <text x="10" y="-6" style="font-size:8px;fill:#60a5fa;font-weight:600;">DHCP</text>
+            <text x="10" y="5" style="font-size:6.5px;fill:#9ca3af;">Sunucu</text>
+            <text x="10" y="17" style="font-size:6px;fill:#06b6d4;font-family:Consolas,monospace;">10.10.10.40</text>
+          </g>
+        </g>
+
+        <!-- Server group label -->
+        <rect x="500" y="1060" width="380" height="22" rx="6" fill="rgba(59,130,246,0.06)" stroke="rgba(59,130,246,0.15)" stroke-width="0.5"/>
+        <text x="690" y="1075" text-anchor="middle" style="font-size:8.5px;fill:#60a5fa;font-weight:600;letter-spacing:1px;">SUNUCU ÇİFTLİĞİ — VLAN 10 (10.10.10.0/24)</text>
+
+        <!-- ============ MUHASEBE PCs (VLAN 20) ============ -->
+        <g class="device-group" data-device="muh1" data-info="Muhasebe PC-1|VLAN 20|DHCP|Switch1 F0/1|Alt Ağ: 10.10.20.0/24">
+          <g transform="translate(80, 990)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+            <!-- Monitor icon -->
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(245,158,11,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="80" y="1025" text-anchor="middle" style="font-size:7.5px;fill:#fbbf24;">Muh-1</text>
+        </g>
+
+        <g class="device-group" data-device="muh2" data-info="Muhasebe PC-2|VLAN 20|DHCP|Switch1 F0/2|Alt Ağ: 10.10.20.0/24">
+          <g transform="translate(180, 990)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(245,158,11,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="180" y="1025" text-anchor="middle" style="font-size:7.5px;fill:#fbbf24;">Muh-2</text>
+        </g>
+
+        <g class="device-group" data-device="muh3" data-info="Muhasebe PC-3|VLAN 20|DHCP|Switch1 F0/3|Alt Ağ: 10.10.20.0/24">
+          <g transform="translate(280, 990)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(245,158,11,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="280" y="1025" text-anchor="middle" style="font-size:7.5px;fill:#fbbf24;">Muh-3</text>
+        </g>
+
+        <g class="device-group" data-device="muh4" data-info="Muhasebe PC-4|VLAN 20|DHCP|Switch1 F0/4|Alt Ağ: 10.10.20.0/24">
+          <g transform="translate(380, 990)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(245,158,11,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(245,158,11,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(245,158,11,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="380" y="1025" text-anchor="middle" style="font-size:7.5px;fill:#fbbf24;">Muh-4</text>
+        </g>
+
+        <!-- Muhasebe group label -->
+        <rect x="40" y="1035" width="380" height="22" rx="6" fill="rgba(245,158,11,0.06)" stroke="rgba(245,158,11,0.15)" stroke-width="0.5"/>
+        <text x="230" y="1050" text-anchor="middle" style="font-size:8.5px;fill:#fbbf24;font-weight:600;letter-spacing:1px;">MUHASEBE — VLAN 20 (10.10.20.0/24)</text>
+
+
+        <!-- ============ NORMAL PCs (VLAN 30) ============ -->
+        <g class="device-group" data-device="norm1" data-info="Normal PC-1|VLAN 30|DHCP|Switch1 F0/5|Alt Ağ: 10.10.30.0/24">
+          <g transform="translate(80, 1140)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(16,185,129,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(16,185,129,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="80" y="1175" text-anchor="middle" style="font-size:7.5px;fill:#34d399;">PC-1</text>
+        </g>
+
+        <g class="device-group" data-device="norm2" data-info="Normal PC-5|VLAN 30|DHCP|Switch1 F0/8|Alt Ağ: 10.10.30.0/24">
+          <g transform="translate(180, 1140)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(16,185,129,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(16,185,129,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="180" y="1175" text-anchor="middle" style="font-size:7.5px;fill:#34d399;">PC-5</text>
+        </g>
+
+        <g class="device-group" data-device="norm3" data-info="Normal PC-9|VLAN 30|DHCP|Switch1 F0/12|Alt Ağ: 10.10.30.0/24">
+          <g transform="translate(280, 1140)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(16,185,129,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(16,185,129,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="280" y="1175" text-anchor="middle" style="font-size:7.5px;fill:#34d399;">PC-9</text>
+        </g>
+
+        <g class="device-group" data-device="norm4" data-info="Normal PC-14|VLAN 30|DHCP|Switch1 F0/18|Alt Ağ: 10.10.30.0/24">
+          <g transform="translate(380, 1140)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(16,185,129,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(16,185,129,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(16,185,129,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="380" y="1175" text-anchor="middle" style="font-size:7.5px;fill:#34d399;">PC-14</text>
+        </g>
+
+        <!-- "+10 daha" cluster indicator -->
+        <g transform="translate(230, 1200)">
+          <rect x="-60" y="-8" width="120" height="18" rx="9" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+          <text x="0" y="4" text-anchor="middle" style="font-size:7.5px;fill:#34d399;font-weight:500;">+ 10 Normal Kullanıcı PC daha</text>
+        </g>
+
+        <!-- Normal group label -->
+        <rect x="40" y="1220" width="380" height="22" rx="6" fill="rgba(16,185,129,0.06)" stroke="rgba(16,185,129,0.15)" stroke-width="0.5"/>
+        <text x="230" y="1235" text-anchor="middle" style="font-size:8.5px;fill:#34d399;font-weight:600;letter-spacing:1px;">NORMAL KULLANICILAR — VLAN 30 (10.10.30.0/24)</text>
+
+
+        <!-- ============ GUEST PCs (VLAN 40) ============ -->
+        <g class="device-group" data-device="guest1" data-info="Misafir PC-1|VLAN 40|DHCP|Switch2 F0/5|Yalnızca İnternet Erişimi|Alt Ağ: 10.10.40.0/24">
+          <g transform="translate(600, 1190)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(239,68,68,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(239,68,68,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(239,68,68,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(239,68,68,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="600" y="1225" text-anchor="middle" style="font-size:7.5px;fill:#f87171;">Misafir-1</text>
+        </g>
+
+        <g class="device-group" data-device="guest2" data-info="Misafir PC-2|VLAN 40|DHCP|Switch2 F0/6|Yalnızca İnternet Erişimi|Alt Ağ: 10.10.40.0/24">
+          <g transform="translate(760, 1190)" class="device-body">
+            <rect x="-24" y="-18" width="48" height="36" rx="6" fill="url(#gradPC)" stroke="rgba(239,68,68,0.3)" stroke-width="1"/>
+            <rect x="-14" y="-11" width="28" height="18" rx="2" fill="none" stroke="rgba(239,68,68,0.4)" stroke-width="0.8"/>
+            <line x1="0" y1="7" x2="0" y2="13" stroke="rgba(239,68,68,0.3)" stroke-width="0.8"/>
+            <line x1="-8" y1="13" x2="8" y2="13" stroke="rgba(239,68,68,0.3)" stroke-width="0.8"/>
+          </g>
+          <text x="760" y="1225" text-anchor="middle" style="font-size:7.5px;fill:#f87171;">Misafir-2</text>
+        </g>
+
+        <!-- Guest group label -->
+        <rect x="555" y="1240" width="250" height="22" rx="6" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.15)" stroke-width="0.5"/>
+        <text x="680" y="1255" text-anchor="middle" style="font-size:8.5px;fill:#f87171;font-weight:600;letter-spacing:1px;">MİSAFİRLER — VLAN 40 (10.10.40.0/24)</text>
+
+
+        <!-- ============ ANIMATED PACKET DOTS ============ -->
+        <!-- WAN link packet -->
+        <circle class="packet-dot" fill="#ec4899" filter="url(#glowPink)">
+          <animateMotion dur="3s" repeatCount="indefinite" path="M480,145 L480,265"/>
+        </circle>
+        <!-- Core link packet -->
+        <circle class="packet-dot" fill="#06b6d4" filter="url(#glowCyan)">
+          <animateMotion dur="2.5s" repeatCount="indefinite" path="M480,340 L480,460"/>
+        </circle>
+        <!-- Trunk left packet -->
+        <circle class="packet-dot" fill="#a78bfa" filter="url(#glowPurple)" r="2.5">
+          <animateMotion dur="2s" repeatCount="indefinite" path="M380,555 L280,770"/>
+        </circle>
+        <!-- Trunk right packet -->
+        <circle class="packet-dot" fill="#a78bfa" filter="url(#glowPurple)" r="2.5">
+          <animateMotion dur="2s" repeatCount="indefinite" path="M580,555 L680,770"/>
+        </circle>
+
+        <!-- Server service labels -->
+        <g transform="translate(540, 1055)">
+          <rect x="-25" y="0" width="50" height="14" rx="4" fill="rgba(16,185,129,0.1)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+          <text x="0" y="10" text-anchor="middle" style="font-size:6.5px;fill:#34d399;">HTTP/443</text>
+        </g>
+        <g transform="translate(640, 1055)">
+          <rect x="-28" y="0" width="56" height="14" rx="4" fill="rgba(16,185,129,0.1)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+          <text x="0" y="10" text-anchor="middle" style="font-size:6.5px;fill:#34d399;">TCP 8080</text>
+        </g>
+        <g transform="translate(740, 1055)">
+          <rect x="-28" y="0" width="56" height="14" rx="4" fill="rgba(16,185,129,0.1)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+          <text x="0" y="10" text-anchor="middle" style="font-size:6.5px;fill:#34d399;">UDP/TCP 53</text>
+        </g>
+        <g transform="translate(840, 1055)">
+          <rect x="-28" y="0" width="56" height="14" rx="4" fill="rgba(16,185,129,0.1)" stroke="rgba(16,185,129,0.2)" stroke-width="0.5"/>
+          <text x="0" y="10" text-anchor="middle" style="font-size:6.5px;fill:#34d399;">UDP 67/68</text>
+        </g>
+
+        <!-- Watermark -->
+        <text x="480" y="1400" text-anchor="middle" style="font-size:9px;fill:rgba(255,255,255,0.08);font-weight:300;letter-spacing:3px;">KOBİ HETEROJEN LAN TOPOLOJİSİ — 2025</text>
+
+      </svg>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <aside class="side-panel" style="animation: slideInRight 0.8s ease-out 0.4s both;">
+    <!-- Network Stats -->
+    <div class="glass panel-section">
+      <div class="panel-title">Ağ İstatistikleri</div>
+      <div class="stat-item">
+        <span class="stat-label">Toplam VLAN</span>
+        <span class="stat-value">5</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Yönlendirici</span>
+        <span class="stat-value">2</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Anahtar (L3)</span>
+        <span class="stat-value">1</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Anahtar (L2)</span>
+        <span class="stat-value">2</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Sunucular</span>
+        <span class="stat-value">4</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Muhasebe PC</span>
+        <span class="stat-value">4</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Normal PC</span>
+        <span class="stat-value">14</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Misafir PC</span>
+        <span class="stat-value">2</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Toplam Uç Nokta</span>
+        <span class="stat-value" style="color:#f59e0b;">24</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">Trunk Bağlantı</span>
+        <span class="stat-value">2</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label">WAN Alt Ağ</span>
+        <span class="stat-value" style="font-size:0.75rem;">203.0.113.0/30</span>
+      </div>
+    </div>
+
+    <!-- ACL Policies -->
+    <div class="glass panel-section">
+      <div class="panel-title">ACL Kuralları</div>
+      <div class="acl-item">
+        <span class="acl-name">ACL 110 — Misafir</span>
+        Yalnızca İnternet erişimine izin ver. Dahili sunuculara erişimi engelle.
+      </div>
+      <div class="acl-item">
+        <span class="acl-name">ACL 120 — Sunucu</span>
+        HTTP, DNS ve DHCP servislerine izin ver. Diğer trafiği filtrele.
+      </div>
+      <div class="acl-item">
+        <span class="acl-name">ACL 130 — Muhasebe</span>
+        Muhasebe VLAN'ını diğer kullanıcı VLAN'larından izole et.
+      </div>
+      <div class="acl-item">
+        <span class="acl-name">ACL 140 — Yönetim</span>
+        Yönetim VLAN'ına yalnızca yetkili IP'lerden erişime izin ver.
+      </div>
+    </div>
+
+    <!-- IP Subnets -->
+    <div class="glass panel-section">
+      <div class="panel-title">IP Alt Ağ Şeması</div>
+      <div class="stat-item">
+        <span class="stat-label" style="font-size:0.7rem;">WAN</span>
+        <span class="stat-value" style="font-size:0.7rem;">203.0.113.0/30</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" style="font-size:0.7rem;">Yönetim</span>
+        <span class="stat-value" style="font-size:0.7rem;">10.10.100.0/30</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" style="font-size:0.7rem;color:var(--vlan10);">VLAN 10</span>
+        <span class="stat-value" style="font-size:0.7rem;">10.10.10.0/24</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" style="font-size:0.7rem;color:var(--vlan20);">VLAN 20</span>
+        <span class="stat-value" style="font-size:0.7rem;">10.10.20.0/24</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" style="font-size:0.7rem;color:var(--vlan30);">VLAN 30</span>
+        <span class="stat-value" style="font-size:0.7rem;">10.10.30.0/24</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" style="font-size:0.7rem;color:var(--vlan40);">VLAN 40</span>
+        <span class="stat-value" style="font-size:0.7rem;">10.10.40.0/24</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label" style="font-size:0.7rem;color:var(--vlan99);">VLAN 99</span>
+        <span class="stat-value" style="font-size:0.7rem;">10.10.99.0/24</span>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- FOOTER -->
+<footer class="footer">
+  KOBİ Heterojen LAN Topolojisi &mdash; Üniversite Bilgisayar Ağları Projesi &copy; 2025
+</footer>
+
+<!-- JAVASCRIPT -->
+<script>
+(function() {
+  'use strict';
+
+  const tooltip = document.getElementById('tooltip');
+  const deviceGroups = document.querySelectorAll('.device-group[data-info]');
+
+  // Tooltip logic
+  deviceGroups.forEach(group => {
+    group.addEventListener('mouseenter', function(e) {
+      const info = this.getAttribute('data-info');
+      if (!info) return;
+      const parts = info.split('|');
+      let html = '<div class="tooltip-title"><span class="icon-dot"></span>' + parts[0] + '</div>';
+
+      const labels = {
+        'ISP Simülasyonu': 'Rol',
+        'Sınır Yönlendirici': 'Rol',
+        'L3 Çekirdek Anahtar': 'Tür',
+        'L2 Erişim Anahtarı': 'Tür',
+        'Web Sunucu': 'Tür',
+        'Uygulama Sunucu': 'Tür',
+        'DNS Sunucu': 'Tür',
+        'DHCP Sunucu': 'Tür'
+      };
+
+      for (let i = 1; i < parts.length; i++) {
+        const p = parts[i].trim();
+        let key = '';
+        let val = p;
+
+        if (p.startsWith('G0/') || p.startsWith('G1/') || p.startsWith('F0/')) {
+          key = 'Arayüz';
+        } else if (p.startsWith('IP:')) {
+          key = 'IP Adresi';
+          val = p.replace('IP: ', '');
+        } else if (p.startsWith('VLAN')) {
+          key = 'VLAN';
+        } else if (p.startsWith('Katman:')) {
+          key = 'OSI Katmanı';
+          val = p.replace('Katman: ', '');
+        } else if (p.startsWith('Tür:')) {
+          key = 'Cihaz Türü';
+          val = p.replace('Tür: ', '');
+        } else if (p.startsWith('Alt Ağ:')) {
+          key = 'Alt Ağ';
+          val = p.replace('Alt Ağ: ', '');
+        } else if (p.includes('F0/')) {
+          key = 'Port Bilgisi';
+        } else if (labels[p]) {
+          key = labels[p];
+        } else {
+          key = 'Bilgi';
+        }
+
+        html += '<div class="tooltip-row"><span class="tooltip-key">' + key + '</span><span class="tooltip-val">' + val + '</span></div>';
+      }
+
+      tooltip.innerHTML = html;
+      tooltip.classList.add('visible');
+    });
+
+    group.addEventListener('mousemove', function(e) {
+      const x = e.clientX + 16;
+      const y = e.clientY - 10;
+      const rect = tooltip.getBoundingClientRect();
+
+      // Keep tooltip in viewport
+      const maxX = window.innerWidth - rect.width - 20;
+      const maxY = window.innerHeight - rect.height - 20;
+
+      tooltip.style.left = Math.min(x, maxX) + 'px';
+      tooltip.style.top = Math.min(y, maxY) + 'px';
+    });
+
+    group.addEventListener('mouseleave', function() {
+      tooltip.classList.remove('visible');
+    });
+  });
+
+  // Intersection Observer for scroll animations
+  const observerOptions = { threshold: 0.1, rootMargin: '0px 0px -50px 0px' };
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.opacity = '1';
+        entry.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, observerOptions);
+
+  document.querySelectorAll('.panel-section').forEach(section => {
+    section.style.opacity = '0';
+    section.style.transform = 'translateY(20px)';
+    section.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+    observer.observe(section);
+  });
+
+  // Trigger panel animations after a short delay
+  setTimeout(() => {
+    document.querySelectorAll('.panel-section').forEach((section, i) => {
+      setTimeout(() => {
+        section.style.opacity = '1';
+        section.style.transform = 'translateY(0)';
+      }, i * 150);
+    });
+  }, 600);
+
+})();
+</script>
+
+</body>
+</html>
